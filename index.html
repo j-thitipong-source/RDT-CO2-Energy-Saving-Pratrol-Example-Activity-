@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RYOBI - CO2 Reduction & Energy Saving</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js & DataLabels -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; }
+        
+        .editable-field { background-color: #e8f4fd !important; transition: all 0.2s; color: #1e3a8a !important; font-weight: bold; }
+        .editable-field:focus { box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3) !important; outline: none; }
+        .locked-field { background-color: #f1f5f9 !important; color: #94a3b8 !important; cursor: not-allowed; pointer-events: none; font-weight: normal;}
+
+        .input-underline {
+            border: none; border-bottom: 1.5px dotted #94a3b8; outline: none;
+            width: 100%; padding: 4px 28px 4px 6px; background-color: #e8f4fd;
+        }
+        
+        .table-input {
+            width: 100%; border: 1px solid #bfdbfe; border-radius: 4px;
+            padding: 4px 28px 4px 6px; text-align: right; background-color: #e8f4fd;
+        }
+        
+        .calculated-value { font-weight: 700; }
+        .lock-btn { z-index: 50 !important; pointer-events: auto !important; cursor: pointer; }
+
+        .auto-resize { display: inline-block; max-width: 100%; word-wrap: break-word; white-space: normal; }
+
+        .lang-group { border: 1px solid #e2e8f0; border-radius: 9999px; padding: 2px; display: inline-flex; background: #fff; flex-shrink: 0; }
+        .lang-btn { padding: 2px 10px; border-radius: 9999px; font-size: 11px; font-weight: bold; cursor: pointer; color: #475569; transition: all 0.2s; white-space: nowrap; }
+        .lang-btn.active { background-color: #f87171; color: white; }
+
+        /* ปรับขนาดรูปภาพเป็น 3 นิ้ว x 3 นิ้ว (288px) และให้อยู่บรรทัดเดียวกันเสมอ */
+        .image-container-row {
+            display: flex;
+            flex-direction: row;
+            gap: 1.5rem;
+            overflow-x: auto;
+            padding-bottom: 1rem;
+            width: 100%;
+        }
+        .image-box-wrapper {
+            flex: 1;
+            min-width: 320px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .img-box {
+            width: 100%; height: 288px; border: 2px dashed #475569; background-color: #f1f5f9;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            position: relative; overflow: hidden; transition: all 0.2s;
+        }
+        .img-box:hover:not(.locked-image) { background-color: #e2e8f0; border-color: #ef4444; }
+        .img-box img { width: 100%; height: 100%; object-fit: contain; position: absolute; top: 0; left: 0; z-index: 10; background-color: #fff; }
+        .locked-image { cursor: not-allowed; opacity: 0.8; pointer-events: none; }
+
+        .loader { border: 4px solid #f1f5f9; border-top: 4px solid #ef4444; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .info-label { min-width: 160px; text-align: right; flex-shrink: 0; font-size: 0.9rem; color: #1e293b; font-weight: 700; padding-right: 0.75rem; white-space: nowrap; }
+        @media (max-width: 767px) { .info-label { text-align: left; width: 100%; padding-bottom: 0.25rem; white-space: normal;} }
+
+        table#cal_table { border-collapse: collapse !important; border: 2px solid #000 !important; width: 100%; font-size: 13px;}
+        #cal_table th, #cal_table td { border: 1px solid #000 !important; }
+
+        .btn-responsive { white-space: nowrap; flex-shrink: 0; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print, #floating_summary { display: none !important; }
+            .print-full { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: none !important;}
+            .img-box { border: 1px solid #000; background: white; height: 288px; }
+            .image-box-wrapper { min-width: 0; width: 48%; display: inline-block; vertical-align: top;}
+            table, th, td { border: 1px solid #000 !important; padding: 4px !important; }
+            .editable-field, .locked-field { background-color: transparent !important; border-bottom: 1px solid #000 !important; border-top: none !important; border-left: none !important; border-right: none !important; color: #000 !important; }
+            .table-input { border: none !important; background-color: transparent !important; padding: 0 !important; color: #000 !important; }
+            .lock-btn { display: none !important; } 
+            @page { size: A4 portrait; margin: 10mm; }
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6 text-sm text-slate-800">
+
+    <!-- Loading Overlay -->
+    <div id="loading_overlay" class="fixed inset-0 bg-slate-900 bg-opacity-95 z-[100] flex flex-col items-center justify-center no-print">
+        <div id="loader_spinner" class="loader mb-6"></div>
+        <div class="text-3xl font-black text-red-500 mb-2 drop-shadow-sm tracking-widest animate-pulse">RYOBI</div>
+        <div class="text-lg font-bold text-white mb-4" id="loading_text">กำลังโหลดข้อมูลจาก Google Sheet...</div>
+        <div id="progress_container" class="w-72 bg-slate-700 rounded-full h-4 mb-4 overflow-hidden border border-slate-600 shadow-inner hidden">
+            <div id="progress_bar" class="bg-red-500 h-4 rounded-full transition-all duration-[50ms] ease-out flex items-center justify-center text-[10px] font-bold text-white" style="width: 0%"></div>
+        </div>
+        <div class="text-xl font-black text-white drop-shadow-sm hidden" id="progress_text">0%</div>
+    </div>
+
+    <!-- Image Modal -->
+    <div id="image_modal" class="fixed inset-0 bg-black bg-opacity-90 hidden z-[200] flex items-center justify-center p-4 no-print backdrop-blur-sm">
+        <button onclick="closeImageModal()" class="absolute top-6 right-6 text-white hover:text-red-500 bg-slate-800 bg-opacity-50 hover:bg-opacity-100 rounded-full p-2 transition">
+            <i data-lucide="x" class="w-8 h-8"></i>
+        </button>
+        <img id="modal_image_view" src="" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl">
+    </div>
+
+    <!-- Draggable Summary Popup -->
+    <div id="floating_summary" class="fixed top-24 right-4 bg-white border border-red-300 rounded-xl shadow-2xl w-64 z-50 no-print overflow-hidden" style="cursor: move;">
+        <div id="summary_header" class="p-3 bg-red-50 border-b border-red-100 flex justify-between items-center select-none" title="คลิกค้างเพื่อลาก">
+            <h4 class="font-black text-red-800 text-sm flex items-center gap-2 pointer-events-none">
+                <i data-lucide="grip-horizontal" class="w-4 h-4 text-red-400"></i>
+                <span data-i18n="popup_summary">สรุปผล (Summary)</span>
+            </h4>
+            <button onclick="toggleSummary(event)" class="text-red-700 hover:text-red-900 outline-none focus:outline-none">
+                <i data-lucide="chevron-up" id="summary_toggle_icon" class="w-5 h-5 transition-transform duration-300 pointer-events-none"></i>
+            </button>
+        </div>
+        <div id="summary_content" class="p-4 space-y-3 text-sm bg-white origin-top transition-all duration-300">
+            <div class="flex justify-between items-center"><span class="font-bold text-slate-500 w-24 text-left" data-i18n="popup_pct">% ที่ลดได้:</span> <span id="sum_pct" class="font-black text-slate-400 text-lg flex-1 text-right">0%</span></div>
+            <div class="flex justify-between items-center"><span class="font-bold text-slate-500 w-24 text-left" data-i18n="popup_co2">CO2 ลดได้:</span> <span id="sum_co2" class="font-black text-red-600 text-lg flex-1 text-right">0.0</span></div>
+            <div class="flex justify-between items-center"><span class="font-bold text-slate-500 w-24 text-left" data-i18n="popup_inv">เงินลงทุน:</span> <span id="sum_inv" class="font-black text-slate-700 text-lg flex-1 text-right">0</span></div>
+            <div class="flex justify-between items-center"><span class="font-bold text-slate-500 w-24 text-left" data-i18n="popup_roi">คืนทุน (Y):</span> <span id="sum_roi" class="font-black text-slate-800 text-lg flex-1 text-right">0.0</span></div>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div id="auth_modal" class="fixed inset-0 bg-slate-900 bg-opacity-60 hidden z-[110] flex items-center justify-center no-print backdrop-blur-sm">
+        <div class="bg-white p-8 rounded-2xl max-w-sm w-full mx-4 text-center shadow-2xl">
+            <h1 class="text-6xl font-black text-red-600 tracking-tighter mb-4 drop-shadow-sm">RYOBI</h1>
+            <h2 class="text-2xl font-black mb-2 text-slate-800" data-i18n="auth_title">Security Check</h2>
+            <p class="text-sm text-slate-500 mb-6 font-medium" data-i18n="auth_desc">กรุณาใส่ ID และ Password</p>
+            <input type="text" id="auth_id" placeholder="ID" class="w-full border border-slate-300 p-3 mb-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-bold text-center text-slate-800 transition">
+            <input type="password" id="auth_pass" placeholder="Password" onkeypress="if(event.key === 'Enter') confirmAuth()" class="w-full border border-slate-300 p-3 mb-2 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-bold text-center text-slate-800 tracking-widest transition">
+            <p id="auth_error" class="text-red-500 text-sm mb-4 font-bold hidden animate-pulse">ID หรือ Password ไม่ถูกต้อง!</p>
+            <div class="flex gap-3 justify-center mt-4">
+                <button onclick="confirmAuth()" class="flex-1 bg-red-600 text-white py-3 rounded-lg hover:bg-red-700 font-bold shadow-md transition active:scale-95" data-i18n="auth_confirm">ยืนยัน</button>
+                <button onclick="closeAuthModal()" class="flex-1 bg-slate-100 text-slate-700 py-3 rounded-lg hover:bg-slate-200 font-bold shadow-sm transition active:scale-95" data-i18n="auth_cancel">ยกเลิก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard Modal -->
+    <div id="dashboard_modal" class="fixed inset-0 bg-slate-900 bg-opacity-60 hidden z-[120] flex items-center justify-center no-print backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+            <div class="p-6 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h2 class="text-2xl font-black text-slate-800 flex items-center gap-3">
+                    <div class="p-2 bg-yellow-400 rounded-lg"><i data-lucide="bar-chart-2" class="w-6 h-6 text-yellow-900"></i></div>
+                    <span data-i18n="dash_title">Plan & Actual Dashboard</span>
+                </h2>
+                <div class="flex items-center gap-4">
+                    <button onclick="closeDashboardModal()" class="text-slate-400 hover:text-red-500 bg-white border border-slate-200 rounded-lg p-2 shadow-sm transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+            </div>
+            <div class="p-6 overflow-y-auto flex-1 bg-white">
+                <div class="border border-slate-200 rounded-xl overflow-x-auto shadow-sm">
+                    <table class="w-full text-sm text-left min-w-max">
+                        <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                            <tr>
+                                <th class="p-4 font-bold border-r border-slate-200 min-w-[200px]" data-i18n="dash_act">กิจกรรม (Activity Name)</th>
+                                <th class="p-4 font-bold border-r border-slate-200 text-center min-w-[150px]" data-i18n="dash_timeline">แผนระยะเวลา (Timeline)</th>
+                                <th class="p-4 font-bold border-r border-slate-200 text-center text-slate-700 whitespace-nowrap" data-i18n="dash_plan">Plan CO2<br>(t-CO2/Y)</th>
+                                <th class="p-4 font-bold border-r border-slate-200 text-center text-red-700 whitespace-nowrap min-w-[150px]" data-i18n="dash_actual">Actual CO2<br>(t-CO2/Y)</th>
+                                <th class="p-4 font-bold border-r border-slate-200 text-center min-w-[150px]" data-i18n="dash_diff">ความคืบหน้า</th>
+                                <th class="p-4 font-bold border-r border-slate-200 text-center whitespace-nowrap" data-i18n="dash_invest">เงินลงทุน (THB)</th>
+                                <th class="p-4 font-bold text-center whitespace-nowrap" data-i18n="dash_roi">คืนทุน (Y)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard_tbody" class="divide-y divide-slate-200">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-5xl mx-auto bg-white p-4 md:p-8 rounded-md shadow-lg print-full border border-slate-100" id="main-container">
+        
+        <div class="flex justify-end no-print mb-4">
+            <div class="text-sm font-bold text-slate-600 bg-blue-50 text-blue-700 px-4 py-1.5 rounded-md border border-blue-100 flex items-center gap-2">
+                <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                <span id="current_datetime">--/--/---- --:--:--</span>
+            </div>
+        </div>
+
+        <!-- Top Control Bar -->
+        <div class="no-print flex flex-col md:flex-row justify-between items-start md:items-center mb-6 pb-6 border-b border-slate-200 gap-4">
+            
+            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                <div class="shrink-0 mr-1">
+                    <label for="example-select" class="font-bold text-slate-700 text-sm whitespace-nowrap" data-i18n="select_template">เลือกมาตรการ:</label>
+                </div>
+                <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                    <select id="example-select" class="border border-blue-300 p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none w-full font-bold text-blue-800 bg-blue-50 transition truncate">
+                        <option value="blank" data-i18n="opt_blank">-- ฟอร์มเปล่า (Blank Form) --</option>
+                    </select>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="initiateAddNewTemplate()" class="btn-responsive bg-blue-100 text-blue-700 px-3 py-2 rounded hover:bg-blue-200 font-bold flex items-center justify-center gap-1 transition active:scale-95 text-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i> <span data-i18n="btn_add_new">+ เพิ่ม</span>
+                    </button>
+                    <button id="btn_delete_template" onclick="initiateDeleteTemplate()" class="btn-responsive bg-red-100 text-red-600 border border-red-200 px-3 py-2 rounded hover:bg-red-200 font-bold flex items-center justify-center gap-1 transition active:scale-95 hidden text-sm">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i> <span data-i18n="btn_del_new">ลบข้อมูล</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-start md:justify-end mt-2 md:mt-0">
+                <div class="lang-group mr-1 md:mr-2">
+                    <button onclick="changeLanguage('th')" id="lang_th" class="lang-btn active">TH</button>
+                    <button onclick="changeLanguage('en')" id="lang_en" class="lang-btn">EN</button>
+                    <button onclick="changeLanguage('jp')" id="lang_jp" class="lang-btn">JP</button>
+                </div>
+                
+                <button onclick="openDashboardModal()" class="btn-responsive flex items-center justify-center gap-1.5 px-3 py-2 bg-yellow-400 text-yellow-900 rounded font-bold shadow-sm active:scale-95 whitespace-nowrap text-sm">
+                    <i data-lucide="bar-chart-2" class="w-4 h-4"></i> <span data-i18n="btn_dashboard">Plan & Actual</span>
+                </button>
+
+                <button onclick="saveDataManual()" class="btn-responsive flex items-center justify-center gap-1.5 px-4 py-2 bg-green-600 text-white rounded font-bold shadow-sm active:scale-95 whitespace-nowrap text-sm">
+                    <i data-lucide="save" class="w-4 h-4"></i> <span data-i18n="btn_update">บันทึกข้อมูล (Save & Sync)</span>
+                </button>
+
+                <div class="flex gap-1 ml-auto md:ml-0">
+                    <a href="https://docs.google.com/spreadsheets/d/1QevfD56f8i5MkdR618KQX_idOVSw8KUWoF1kjgd3Kqk/edit" target="_blank" class="flex items-center justify-center p-2 bg-white text-emerald-600 rounded hover:bg-emerald-50 border border-slate-300 shadow-sm active:scale-95" title="เปิด Sheet">
+                        <i data-lucide="table" class="w-4 h-4"></i>
+                    </a>
+                    <button onclick="executePrint()" class="flex items-center justify-center p-2 bg-white text-red-500 rounded hover:bg-red-50 border border-slate-300 shadow-sm active:scale-95" title="พิมพ์/PDF">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row items-center justify-between mb-4 gap-6 text-center md:text-left">
+            <h1 class="text-6xl font-black text-red-600 tracking-tighter shrink-0">RYOBI</h1>
+            <div class="border border-blue-800 rounded-md px-4 py-2 bg-white w-full md:w-auto shadow-sm">
+                <h2 class="text-lg md:text-xl font-bold text-blue-800" data-i18n="header_title">แบบฟอร์มการคำนวณมาตรการ ลดการใช้พลังงานและลดการปล่อยก๊าซ CO2</h2>
+            </div>
+        </div>
+        
+        <!-- Status Indicator -->
+        <div class="flex justify-between items-center mb-6 h-8 no-print">
+            <div class="flex items-center gap-1.5 bg-green-100 text-green-700 px-3 py-1 rounded-full border border-green-200 text-xs font-bold" id="online_users_container">
+                <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span id="viewer_count">1</span> <span data-i18n="viewers">คนออนไลน์</span>
+            </div>
+            <div class="flex items-center gap-2 text-slate-500 text-xs font-semibold opacity-0 transition-opacity duration-300" id="sync_status">
+                <!-- Sync status will appear here -->
+            </div>
+        </div>
+
+        <!-- General Information Section -->
+        <div class="mb-10 w-full space-y-3">
+            <div class="flex items-center w-full md:w-1/2">
+                <div class="info-label" data-i18n="type_red">ประเภทการลด :</div>
+                <div class="relative w-full md:w-48 flex items-center">
+                    <select id="info_type" class="border border-slate-300 p-1.5 rounded text-blue-700 input-trigger editable-field w-full appearance-none pr-8">
+                        <option value="Electric">Electric</option>
+                        <option value="Gas">Gas</option>
+                        <option value="Water">Water</option>
+                        <option value="Diesel oil">Diesel oil</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <button onclick="window.initiateToggleLock('info_type')" type="button" class="lock-btn absolute right-2 text-slate-400 hover:text-red-500" id="lock_container_info_type">
+                        <i data-lucide="unlock" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="flex flex-col md:flex-row items-start md:items-center w-full gap-1 md:gap-0">
+                <div class="info-label" data-i18n="act_name">ชื่อกิจกรรม :</div>
+                <div class="relative flex-1 w-full">
+                    <input type="text" id="info_act" class="input-underline editable-field input-trigger font-bold text-blue-800 text-base">
+                    <button onclick="window.initiateToggleLock('info_act')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_act"><i data-lucide="unlock" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+            
+            <!-- Row for Machine & Improvement Qty -->
+            <div class="flex flex-col md:flex-row gap-3 md:gap-4 w-full">
+                <div class="flex flex-col md:flex-row items-start md:items-center flex-1 gap-1 md:gap-0">
+                    <div class="info-label" data-i18n="imp_mac">เครื่องจักร :</div>
+                    <div class="relative flex-1 w-full"><input type="text" id="info_mac" class="input-underline editable-field input-trigger w-full"><button onclick="window.initiateToggleLock('info_mac')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_mac"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+                </div>
+                <div class="flex flex-col md:flex-row items-start md:items-center flex-1 gap-1 md:gap-0">
+                    <div class="info-label md:w-36" data-i18n="imp_qty">จำนวนที่ปรับปรุง :</div>
+                    <div class="relative flex-1 w-full"><input type="text" id="info_imp_qty" class="input-underline editable-field input-trigger w-full"><button onclick="window.initiateToggleLock('info_imp_qty')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_imp_qty"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+                </div>
+            </div>
+
+            <!-- Row for Area & Section -->
+            <div class="flex flex-col md:flex-row gap-3 md:gap-4 w-full">
+                <div class="flex flex-col md:flex-row items-start md:items-center flex-1 gap-1 md:gap-0">
+                    <div class="info-label" data-i18n="area">พื้นที่ :</div>
+                    <div class="relative flex-1 w-full"><input type="text" id="info_area" class="input-underline editable-field input-trigger w-full"><button onclick="window.initiateToggleLock('info_area')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_area"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+                </div>
+                <div class="flex flex-col md:flex-row items-start md:items-center flex-1 gap-1 md:gap-0">
+                    <div class="info-label md:w-36" data-i18n="section">แผนก :</div>
+                    <div class="relative flex-1 w-full"><input type="text" id="info_sec" class="input-underline editable-field input-trigger w-full"><button onclick="window.initiateToggleLock('info_sec')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_sec"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+                </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row items-start md:items-center w-full gap-1 md:gap-0">
+                <div class="info-label" data-i18n="incharge">ผู้รับผิดชอบ :</div>
+                <div class="relative flex-1 w-full md:w-1/2 pr-4"><input type="text" id="info_inc" class="input-underline editable-field input-trigger w-full"><button onclick="window.initiateToggleLock('info_inc')" type="button" class="lock-btn absolute right-6 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_inc"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+            </div>
+
+            <div class="flex flex-col md:flex-row items-start md:items-center w-full gap-1 md:gap-0">
+                <div class="info-label" data-i18n="det_bef">รายละเอียด (ก่อนทำ) :</div>
+                <div class="relative flex-1 w-full"><input type="text" id="info_det_b" class="input-underline editable-field input-trigger w-full"><button onclick="window.initiateToggleLock('info_det_b')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_det_b"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+            </div>
+            <div class="flex flex-col md:flex-row items-start md:items-center w-full gap-1 md:gap-0">
+                <div class="info-label" data-i18n="action">การดำเนินการ :</div>
+                <div class="relative flex-1 w-full"><input type="text" id="info_action" class="input-underline editable-field input-trigger w-full font-bold text-red-600"><button onclick="window.initiateToggleLock('info_action')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_action"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+            </div>
+            <div class="flex flex-col md:flex-row items-start md:items-center w-full gap-1 md:gap-0">
+                <div class="info-label" data-i18n="det_aft">รายละเอียด (หลังทำ) :</div>
+                <div class="relative flex-1 w-full"><input type="text" id="info_det_a" class="input-underline editable-field input-trigger w-full"><button onclick="window.initiateToggleLock('info_det_a')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_det_a"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row gap-4 w-full pt-2">
+                <div class="flex items-center flex-1">
+                    <div class="info-label" data-i18n="date_start">วันที่เริ่ม :</div>
+                    <div class="relative w-full sm:w-48"><input type="date" id="info_d_start" class="border border-slate-300 rounded pl-3 pr-8 py-1.5 input-trigger editable-field w-full text-xs sm:text-sm"><button onclick="window.initiateToggleLock('info_d_start')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_d_start"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+                </div>
+                <div class="flex items-center flex-1">
+                    <div class="info-label" style="width: auto; margin-right: 10px;" data-i18n="date_finish">วันที่เสร็จสิ้น :</div>
+                    <div class="relative w-full sm:w-48"><input type="date" id="info_d_end" class="border border-slate-300 rounded pl-3 pr-8 py-1.5 input-trigger editable-field w-full text-xs sm:text-sm"><button onclick="window.initiateToggleLock('info_d_end')" type="button" class="lock-btn absolute right-2 top-2 text-slate-400 hover:text-red-500" id="lock_container_info_d_end"><i data-lucide="unlock" class="w-4 h-4"></i></button></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Images Before / After (3x3 Inches approx, Side-by-Side Flex) -->
+        <div class="image-container-row mb-8">
+            <div class="image-box-wrapper border border-slate-300 rounded overflow-hidden">
+                <div class="bg-[#d32f2f] text-white text-center font-bold py-2 text-sm" data-i18n="before">ก่อนทำ (Before)</div>
+                <div class="img-box group" id="box_img_before" onclick="if(!this.classList.contains('locked-image') && !document.getElementById('preview_before').src) document.getElementById('img_before').click()">
+                    <div class="text-slate-400 flex flex-col items-center no-print p-4 text-center" id="placeholder_before">
+                        <i data-lucide="image-plus" class="w-10 h-10 mb-2 group-hover:text-blue-500 transition"></i><span data-i18n="click_upload" class="group-hover:text-blue-500 transition font-bold text-sm">คลิกเพื่ออัพโหลดรูปภาพ</span>
+                    </div>
+                    <img id="preview_before" style="display:none; cursor: zoom-in;" class="object-contain w-full h-full p-1 hover:opacity-95 transition bg-slate-50" onclick="openImageModal('preview_before')" title="คลิกเพื่อดูรูปเต็ม">
+                    <input type="file" id="img_before" class="hidden" accept="image/*" onchange="previewImage(event, 'preview_before', 'b')">
+                </div>
+                <div class="text-center no-print flex justify-center items-center gap-3 py-2 border-t border-slate-200 text-xs bg-slate-50 h-10">
+                    <button onclick="openImageModal('preview_before')" id="btn_zoom_before" class="text-blue-600 hover:text-blue-800 font-bold hidden flex items-center transition px-2 py-1"><i data-lucide="zoom-in" class="w-3.5 h-3.5 mr-1"></i> <span data-i18n="zoom_img">ขยาย</span></button>
+                    <div class="w-px h-3 bg-slate-300 hidden" id="div_zoom_before"></div>
+                    
+                    <button onclick="removeImage('preview_before')" id="btn_rm_before" class="text-red-500 hover:text-red-700 font-bold hidden flex items-center transition px-2 py-1"><i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1"></i> <span data-i18n="remove_img">ลบรูป</span></button>
+                    <div class="w-px h-3 bg-slate-300 hidden" id="div_rm_before"></div>
+                    
+                    <button onclick="window.initiateToggleImageLock('before')" type="button" class="lock-btn flex items-center text-slate-600 font-bold transition px-2 py-1" id="lock_container_img_before">
+                        <i data-lucide="unlock" class="w-3.5 h-3.5 mr-1"></i> <span data-i18n="lock_img">ล็อกรูปภาพ</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="image-box-wrapper border border-slate-300 rounded overflow-hidden">
+                <div class="bg-[#2e7d32] text-white text-center font-bold py-2 text-sm" data-i18n="after">หลังทำ (After)</div>
+                <div class="img-box group" id="box_img_after" onclick="if(!this.classList.contains('locked-image') && !document.getElementById('preview_after').src) document.getElementById('img_after').click()">
+                    <div class="text-slate-400 flex flex-col items-center no-print p-4 text-center" id="placeholder_after">
+                        <i data-lucide="image-plus" class="w-10 h-10 mb-2 group-hover:text-emerald-500 transition"></i><span data-i18n="click_upload" class="group-hover:text-emerald-500 transition font-bold text-sm">คลิกเพื่ออัพโหลดรูปภาพ</span>
+                    </div>
+                    <img id="preview_after" style="display:none; cursor: zoom-in;" class="object-contain w-full h-full p-1 hover:opacity-95 transition bg-slate-50" onclick="openImageModal('preview_after')" title="คลิกเพื่อดูรูปเต็ม">
+                    <input type="file" id="img_after" class="hidden" accept="image/*" onchange="previewImage(event, 'preview_after', 'a')">
+                </div>
+                <div class="text-center no-print flex justify-center items-center gap-3 py-2 border-t border-slate-200 text-xs bg-slate-50 h-10">
+                    <button onclick="openImageModal('preview_after')" id="btn_zoom_after" class="text-blue-600 hover:text-blue-800 font-bold hidden flex items-center transition px-2 py-1"><i data-lucide="zoom-in" class="w-3.5 h-3.5 mr-1"></i> <span data-i18n="zoom_img">ขยาย</span></button>
+                    <div class="w-px h-3 bg-slate-300 hidden" id="div_zoom_after"></div>
+                    
+                    <button onclick="removeImage('preview_after')" id="btn_rm_after" class="text-red-500 hover:text-red-700 font-bold hidden flex items-center transition px-2 py-1"><i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1"></i> <span data-i18n="remove_img">ลบรูป</span></button>
+                    <div class="w-px h-3 bg-slate-300 hidden" id="div_rm_after"></div>
+                    
+                    <button onclick="window.initiateToggleImageLock('after')" type="button" class="lock-btn flex items-center text-slate-600 font-bold transition px-2 py-1" id="lock_container_img_after">
+                        <i data-lucide="unlock" class="w-3.5 h-3.5 mr-1"></i> <span data-i18n="lock_img">ล็อกรูปภาพ</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Calculation Section -->
+        <div class="mb-10">
+            <div class="text-red-600 font-bold text-base mb-3" data-i18n="cal_method">วิธีการคำนวณ :</div>
+            
+            <div class="flex flex-wrap items-center gap-4 mb-4 text-sm no-print p-3 bg-slate-50 border border-slate-200 rounded">
+                <div class="flex items-center gap-2">
+                    <label class="font-bold text-slate-700 whitespace-nowrap" data-i18n="cost_rate_label">ค่าพลังงานไฟฟ้า (THB/Unit):</label> 
+                    <div class="relative w-24">
+                        <input type="number" id="cost_rate" value="4.1" step="0.1" class="w-full text-center editable-field input-trigger py-1 pr-6 border border-blue-200 rounded text-blue-700">
+                        <button onclick="window.initiateToggleLock('cost_rate')" type="button" class="lock-btn absolute right-1 top-1.5" id="lock_container_cost_rate"><i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i></button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 md:ml-4">
+                    <label class="font-bold text-slate-700 whitespace-nowrap" data-i18n="co2_factor_label">ค่าอ้างอิง CO2 (kgCO2/Unit):</label> 
+                    <div class="relative w-24">
+                        <input type="number" id="co2_factor" value="0.4999" step="0.0001" class="w-full text-center editable-field input-trigger py-1 pr-6 border border-blue-200 rounded text-blue-700">
+                        <button onclick="window.initiateToggleLock('co2_factor')" type="button" class="lock-btn absolute right-1 top-1.5" id="lock_container_co2_factor"><i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i></button>
+                    </div>
+                </div>
+                <div class="md:ml-4 text-xs text-slate-500 italic" data-i18n="blue_box_hint">* กดที่ไอคอนแม่กุญแจ เพื่อล็อคข้อมูล</div>
+            </div>
+
+            <!-- The Calculation Table -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left bg-white" id="cal_table">
+                    <thead class="bg-[#f1f5f9] text-black font-bold">
+                        <tr>
+                            <th class="p-2 w-10 text-center whitespace-nowrap">NO.</th>
+                            <th class="p-2 whitespace-nowrap" data-i18n="detail">รายละเอียด</th>
+                            <th class="p-2 w-32 text-center whitespace-nowrap" data-i18n="value">ค่า</th>
+                            <th class="p-2 w-20 text-center text-xs whitespace-nowrap" data-i18n="unit">หน่วย</th>
+                            <th class="p-2 w-28 text-center text-xs whitespace-nowrap" data-i18n="ref">อ้างอิง</th>
+                            <th class="p-2 w-36 text-center text-xs whitespace-nowrap" data-i18n="calculate">สมการ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- BEFORE -->
+                        <tr class="bg-[#d32f2f] text-white font-bold"><td colspan="6" class="p-1.5 pl-3" data-i18n="before_section">BEFORE</td></tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">1</td>
+                            <td class="p-2 font-bold" data-i18n="pow_lamp">กำลังไฟฟ้า</td>
+                            <td class="p-1.5"><div class="relative"><input type="number" id="b_pow_w" class="table-input editable-field input-trigger text-blue-700 font-bold" value="0"><button onclick="window.initiateToggleLock('b_pow_w')" class="lock-btn absolute right-1 top-1" id="lock_container_b_pow_w"><i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i></button></div></td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">W</td>
+                            <td class="p-2 text-center text-xs text-red-600 whitespace-nowrap">Nameplate</td>
+                            <td class="p-2 text-center text-xs text-slate-600 whitespace-nowrap">Config</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">2</td>
+                            <td class="p-2 font-bold" data-i18n="pow_lamp_hr">กำลังไฟฟ้าต่อชั่วโมง</td>
+                            <td class="p-2 text-right calculated-value text-blue-700" id="b_pow_kw">0.04</td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">kW/hr.</td>
+                            <td class="p-2 text-center"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">NO.1 ÷ 1000</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">3</td>
+                            <td class="p-2 font-bold" data-i18n="eng_lamp_hr">การใช้พลังงานต่อชั่วโมง</td>
+                            <td class="p-2 text-right calculated-value text-blue-700" id="b_eng_hr">0.04</td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">kWh/hr</td>
+                            <td class="p-2 text-center"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">= NO.2</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">4</td>
+                            <td class="p-2 font-bold" data-i18n="num_lamp">จำนวนอุปกรณ์</td>
+                            <td class="p-1.5"><div class="relative"><input type="number" id="b_num" class="table-input editable-field input-trigger text-blue-700 font-bold" value="0"><button onclick="window.initiateToggleLock('b_num')" class="lock-btn absolute right-1 top-1" id="lock_container_b_num"><i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i></button></div></td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">MC/EA</td>
+                            <td class="p-2 text-center text-xs text-red-600 whitespace-nowrap">Survey</td>
+                            <td class="p-2 text-center text-xs text-slate-600 whitespace-nowrap">Config</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">5</td>
+                            <td class="p-2 font-bold" data-i18n="op_time">เวลาทำงานต่อปี</td>
+                            <td class="p-1.5"><div class="relative"><input type="number" id="b_hrs" class="table-input editable-field input-trigger text-blue-700 font-bold" value="0"><button onclick="window.initiateToggleLock('b_hrs')" class="lock-btn absolute right-1 top-1" id="lock_container_b_hrs"><i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i></button></div></td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">hr./Year</td>
+                            <td class="p-2 text-center text-xs text-red-600 whitespace-nowrap">Measurement</td>
+                            <td class="p-2 text-center text-xs text-slate-600 whitespace-nowrap">Config</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-red-600">6</td>
+                            <td class="p-2 font-bold text-red-600" data-i18n="eng_yr">การใช้พลังงานต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-red-600" id="b_eng_yr">0.0</td>
+                            <td class="p-2 text-center font-bold text-red-600 text-xs whitespace-nowrap">kWh/Year</td>
+                            <td class="p-2 text-center text-xs"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">NO.3 × NO.4 × NO.5</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-red-600">7</td>
+                            <td class="p-2 font-bold text-red-600" data-i18n="cost_yr">ค่าใช้จ่ายต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-red-600" id="b_cost">0</td>
+                            <td class="p-2 text-center font-bold text-red-600 text-xs whitespace-nowrap">THB/Year</td>
+                            <td class="p-2 text-center text-xs"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">NO.6 × CostRate</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-red-600">8</td>
+                            <td class="p-2 font-bold text-red-600" data-i18n="co2_yr">การปล่อย CO2 ต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-red-600" id="b_co2">0.0</td>
+                            <td class="p-2 text-center font-bold text-red-600 text-xs whitespace-nowrap">t-CO2/Year</td>
+                            <td class="p-2 text-center text-xs"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">NO.6 × CO2Factor</td>
+                        </tr>
+
+                        <!-- AFTER -->
+                        <tr class="bg-[#2e7d32] text-white font-bold"><td colspan="6" class="p-1.5 pl-3" data-i18n="after_section">AFTER</td></tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">1</td>
+                            <td class="p-2 font-bold" data-i18n="pow_lamp">กำลังไฟฟ้า</td>
+                            <td class="p-1.5"><div class="relative"><input type="number" id="a_pow_w" class="table-input editable-field input-trigger text-blue-700 font-bold" value="0"><button onclick="window.initiateToggleLock('a_pow_w')" class="lock-btn absolute right-1 top-1" id="lock_container_a_pow_w"><i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i></button></div></td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">W</td>
+                            <td class="p-2 text-center text-xs text-red-600 whitespace-nowrap">Nameplate</td>
+                            <td class="p-2 text-center text-xs text-slate-600 whitespace-nowrap">Config</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">8</td>
+                            <td class="p-2 font-bold" data-i18n="pow_lamp_hr">กำลังไฟฟ้าต่อชั่วโมง</td>
+                            <td class="p-2 text-right calculated-value text-blue-700" id="a_pow_kw">0.0</td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">kW/hr.</td>
+                            <td class="p-2 text-center"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">A.NO.1 ÷ 1000</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">9</td>
+                            <td class="p-2 font-bold" data-i18n="eng_lamp_hr">การใช้พลังงานต่อชั่วโมง</td>
+                            <td class="p-2 text-right calculated-value text-blue-700" id="a_eng_hr">0.0</td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">kWh/hr</td>
+                            <td class="p-2 text-center"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">= A.NO.8</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">10</td>
+                            <td class="p-2 font-bold" data-i18n="num_lamp">จำนวนอุปกรณ์</td>
+                            <td class="p-1.5"><div class="relative"><input type="number" id="a_num" class="table-input editable-field input-trigger text-blue-700 font-bold" value="0"><button onclick="window.initiateToggleLock('a_num')" class="lock-btn absolute right-1 top-1" id="lock_container_a_num"><i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i></button></div></td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">MC/EA</td>
+                            <td class="p-2 text-center text-xs text-red-600 whitespace-nowrap">Survey</td>
+                            <td class="p-2 text-center text-xs text-slate-600 whitespace-nowrap">Config</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">11</td>
+                            <td class="p-2 font-bold" data-i18n="op_time">เวลาทำงานต่อปี</td>
+                            <td class="p-1.5"><div class="relative"><input type="number" id="a_hrs" class="table-input editable-field input-trigger text-blue-700 font-bold" value="0"><button onclick="window.initiateToggleLock('a_hrs')" class="lock-btn absolute right-1 top-1" id="lock_container_a_hrs"><i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i></button></div></td>
+                            <td class="p-2 text-center text-xs font-bold whitespace-nowrap">hr./Year</td>
+                            <td class="p-2 text-center text-xs text-red-600 whitespace-nowrap">Measurement</td>
+                            <td class="p-2 text-center text-xs text-slate-600 whitespace-nowrap">Config</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-green-700">12</td>
+                            <td class="p-2 font-bold text-green-700" data-i18n="eng_yr">การใช้พลังงานต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-blue-700" id="a_eng_yr">0.0</td>
+                            <td class="p-2 text-center font-bold text-green-700 text-xs whitespace-nowrap">kWh/Year</td>
+                            <td class="p-2 text-center text-xs"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">A.NO.9 × A.NO.10 × A.NO.11</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-green-700">13</td>
+                            <td class="p-2 font-bold text-green-700" data-i18n="cost_yr">ค่าใช้จ่ายต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-blue-700" id="a_cost">0</td>
+                            <td class="p-2 text-center font-bold text-green-700 text-xs whitespace-nowrap">THB/Year</td>
+                            <td class="p-2 text-center text-xs"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">A.NO.12 × CostRate</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-green-700">14</td>
+                            <td class="p-2 font-bold text-green-700" data-i18n="co2_yr">การปล่อย CO2 ต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-blue-700" id="a_co2">0.0</td>
+                            <td class="p-2 text-center font-bold text-green-700 text-xs whitespace-nowrap">t-CO2/Year</td>
+                            <td class="p-2 text-center text-xs"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">A.NO.12 × CO2Factor</td>
+                        </tr>
+
+                        <!-- SAVING SECTION -->
+                        <tr class="bg-[#1565c0] text-white font-bold"><td colspan="6" class="p-1.5 pl-3" data-i18n="saving_section">Saving</td></tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-blue-900">15</td>
+                            <td class="p-2 font-bold text-blue-900" data-i18n="elec_yr">พลังงานไฟฟ้าที่ลดได้ต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-blue-800 font-bold" id="s_eng">0.0</td>
+                            <td class="p-2 text-center font-bold text-blue-800 text-xs whitespace-nowrap">kWh/Year</td>
+                            <td class="p-2 text-center text-xs text-slate-400"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">B.NO.6 - A.NO.12</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-blue-900">16</td>
+                            <td class="p-2 font-bold text-blue-900" data-i18n="cost_yr">ค่าใช้จ่ายต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-blue-800 font-bold" id="s_cost">0.0</td>
+                            <td class="p-2 text-center font-bold text-blue-800 text-xs whitespace-nowrap">THB/Year</td>
+                            <td class="p-2 text-center text-xs text-slate-400"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">B.NO.7 - A.NO.13</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold text-blue-900">17</td>
+                            <td class="p-2 font-bold text-blue-900" data-i18n="co2_yr">การปล่อย CO2 ต่อปี</td>
+                            <td class="p-2 text-right calculated-value text-blue-800 font-bold" id="s_co2">0.0</td>
+                            <td class="p-2 text-center font-bold text-blue-800 text-xs whitespace-nowrap">t-CO2/Year</td>
+                            <td class="p-2 text-center text-xs text-slate-400"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">B.NO.8 - A.NO.14</td>
+                        </tr>
+                        <tr>
+                            <td class="p-2 text-center font-bold">18</td>
+                            <td class="p-2 font-bold" data-i18n="investment">เงินลงทุน</td>
+                            <td class="p-1.5">
+                                <div class="relative w-full flex items-center">
+                                    <input type="number" id="s_invest" class="table-input editable-field cal-input input-trigger pr-8 font-bold text-purple-700" value="0">
+                                    <button onclick="window.initiateToggleLock('s_invest')" type="button" class="lock-btn absolute right-1 top-1" id="lock_container_s_invest">
+                                        <i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i>
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="p-2 text-center font-bold text-xs whitespace-nowrap">THB</td>
+                            <td class="p-2 text-center text-xs text-red-600 whitespace-nowrap">Quotation</td>
+                            <td class="p-2 text-center text-xs font-semibold text-slate-600 whitespace-nowrap">Config</td>
+                        </tr>
+                        <tr class="bg-[#f3e8ff]">
+                            <td class="p-2 text-center font-bold text-purple-800">19</td>
+                            <td class="p-2 font-bold text-purple-800" data-i18n="roi">จุดคุ้มทุน (ROI)</td>
+                            <td class="p-2 text-right calculated-value font-black text-purple-700 text-lg" id="s_roi">N/A</td>
+                            <td class="p-2 text-center font-bold text-purple-800 text-xs whitespace-nowrap">Y</td>
+                            <td class="p-2 text-center text-xs text-slate-400"></td>
+                            <td class="p-2 text-center text-xs font-bold text-slate-800 whitespace-nowrap">Invest ÷ SaveCost</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Toggle Labels Button -->
+        <div class="flex justify-center mb-6 no-print">
+            <button onclick="toggleChartLabels()" class="px-4 py-2 bg-white text-slate-700 border border-slate-300 rounded hover:bg-slate-50 font-bold shadow-sm flex items-center gap-2 transition text-xs">
+                <i data-lucide="bar-chart" class="w-4 h-4"></i> <span id="toggle_chart_text" data-i18n="toggle_lbl_on">เปิดป้ายกำกับกราฟ</span>
+            </button>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div class="border border-slate-300 p-4 bg-white flex flex-col h-full">
+                <div class="flex justify-between items-start mb-2">
+                    <div class="text-xs text-slate-400 font-bold">t-CO2 / Y</div>
+                    <div class="text-center">
+                        <h3 class="font-bold text-sm text-slate-800" data-i18n="co2_red_title">CO2 Reduction</h3>
+                        <div class="text-xs font-bold text-green-600">Save <span id="co2_save_val">0.0</span> <i data-lucide="trending-down" class="w-3 h-3 inline"></i></div>
+                    </div>
+                    <div class="w-10"></div>
+                </div>
+                <div class="flex-1 min-h-[220px] relative w-full"><canvas id="co2Chart"></canvas></div>
+            </div>
+
+            <div class="border border-slate-300 p-4 bg-white flex flex-col h-full">
+                <div class="flex justify-between items-start mb-2">
+                    <div class="text-xs text-slate-400 font-bold">THB / Y</div>
+                    <div class="text-center">
+                        <h3 class="font-bold text-sm text-slate-800" data-i18n="cost_red_title">COST Reduction</h3>
+                        <div class="text-xs font-bold text-green-600">Save <span id="cost_save_val">0.0</span> <i data-lucide="trending-down" class="w-3 h-3 inline"></i></div>
+                    </div>
+                    <div class="w-10"></div>
+                </div>
+                <div class="flex-1 min-h-[220px] relative w-full"><canvas id="costChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-end text-xs text-slate-500 no-print">
+            <div class="text-left text-2xl font-black text-red-500 opacity-60">RYOBI</div>
+            <div class="text-right">
+                <p>Mr.J-Thitipong</p>
+                <p data-i18n="footer_dept">แผนก Maintenance Equipment</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        Chart.register(ChartDataLabels);
+
+        // --- ตั้งค่า URL ของ Google Apps Script ---
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbyTIVy_N8ggG02stWWbJnR9q7Rzyq78dOkU8pqnkTcsOgiTTvNCcbamoF8GdKeDGW27/exec";
+
+        window.dict = {
+            th: { 
+                opt_blank: "-- ฟอร์มเปล่า --", header_title: "แบบฟอร์มการคำนวณมาตรการ ลดการใช้พลังงานและลดการปล่อยก๊าซ CO2", select_template: "เลือกมาตรการ:", btn_dashboard: "Plan & Actual", btn_sheet: "เปิด Sheet", btn_update: "บันทึกข้อมูล (Save & Sync)", btn_add_new: "เพิ่ม", prompt_new_name: "ตั้งชื่อกิจกรรม:",
+                last_updated: "อัปเดตล่าสุด:", type_red: "ประเภทการลด :", act_name: "ชื่อกิจกรรม :", imp_mac: "เครื่องจักร :", imp_qty: "จำนวนที่ปรับปรุง :", area: "พื้นที่ :", incharge: "ผู้รับผิดชอบ :", section: "แผนก :", det_bef: "รายละเอียด (ก่อนทำ) :", action: "การดำเนินการ :", det_aft: "รายละเอียด (หลังทำ) :", date_start: "วันที่เริ่ม :", date_finish: "วันที่เสร็จสิ้น :", 
+                before: "ก่อนทำ (Before)", after: "หลังทำ (After)", click_upload: "คลิกเพื่ออัพโหลดรูปภาพ", remove_img: "ลบรูป", lock_img: "ล็อกรูปภาพ", lock_img_done: "รูปถูกล็อก", btn_del_new: "ลบข้อมูล", zoom_img: "ขยาย",
+                cal_method: "วิธีการคำนวณ :", detail: "รายละเอียด", value: "ค่า", unit: "หน่วย", ref: "อ้างอิง", calculate: "สมการ", 
+                cost_rate_label: "ค่าพลังงานไฟฟ้า (THB/Unit):", co2_factor_label: "ค่าอ้างอิง CO2 (kgCO2/Unit):", blue_box_hint: "* กดที่ไอคอนแม่กุญแจ เพื่อล็อคข้อมูล",
+                before_section: "BEFORE", after_section: "AFTER", saving_section: "Saving", viewers: "คนออนไลน์",
+                pow_lamp: "กำลังไฟฟ้า", pow_lamp_hr: "กำลังไฟฟ้าต่อชั่วโมง", eng_lamp_hr: "การใช้พลังงานต่อชั่วโมง", num_lamp: "จำนวนอุปกรณ์", op_time: "เวลาทำงานต่อปี", eng_yr: "การใช้พลังงานต่อปี", cost_yr: "ค่าใช้จ่ายต่อปี", co2_yr: "การปล่อย CO2 ต่อปี", elec_yr: "พลังงานไฟฟ้าที่ลดได้ต่อปี", investment: "เงินลงทุน", roi: "จุดคุ้มทุน (ROI)",
+                co2_red_title: "CO2 Reduction", cost_red_title: "COST Reduction", chart_save: "Save", footer_dept: "แผนก Maintenance Equipment", before_chart: "BEFORE", after_chart: "AFTER",
+                popup_summary: "สรุปผล (Summary)", popup_pct: "% ที่ลดได้:", popup_co2: "CO2 ลดได้:", popup_inv: "เงินลงทุน:", popup_roi: "คืนทุน (Y):",
+                dash_act: "กิจกรรม (Activity Name)", dash_month: "เดือน/ปี", dash_plan: "Plan CO2", dash_actual: "Actual CO2", dash_diff: "ความคืบหน้า", dash_invest: "เงินลงทุน", dash_roi: "คืนทุน", dash_timeline: "แผนระยะเวลา",
+                toggle_lbl_on: "เปิดป้ายกำกับกราฟ", toggle_lbl_off: "ปิดป้ายกำกับกราฟ", auth_title: "Security Check", auth_desc: "กรุณาใส่ ID และ Password เพื่อยืนยันสิทธิ์ในการลบ", auth_confirm: "ยืนยัน", auth_cancel: "ยกเลิก"
+            },
+            en: { 
+                opt_blank: "-- Blank Form --", header_title: "CO2 Reduction & Energy Saving Form", select_template: "Select Template:", btn_dashboard: "Dashboard", btn_sheet: "Open Sheet", btn_update: "Save & Sync", btn_add_new: "Add", prompt_new_name: "Enter Activity Name:",
+                last_updated: "Last Updated:", type_red: "Type reduction:", act_name: "Activity name:", imp_mac: "Machine:", imp_qty: "Improvement Qty:", area: "Area:", incharge: "Incharge:", section: "Section:", det_bef: "Detail (Before):", action: "Action:", det_aft: "Detail (After):", date_start: "Date start:", date_finish: "Date finish:", 
+                before: "Before", after: "After", click_upload: "Click to Upload Image", remove_img: "Remove", lock_img: "Lock Image", lock_img_done: "Locked", btn_del_new: "Delete", zoom_img: "Zoom",
+                cal_method: "Calculation Method:", detail: "Detail", value: "Value", unit: "Unit", ref: "Ref", calculate: "Calculate", 
+                cost_rate_label: "Cost Rate (THB/Unit):", co2_factor_label: "CO2 Factor (kgCO2/Unit):", blue_box_hint: "* Click padlock to lock values",
+                before_section: "BEFORE", after_section: "AFTER", saving_section: "Saving", viewers: "Online",
+                pow_lamp: "Power electric", pow_lamp_hr: "Power per hr.", eng_lamp_hr: "Energy usage per hr.", num_lamp: "Number of eq.", op_time: "Operate time per year", eng_yr: "Energy usage per Year", cost_yr: "Cost usage per Year", co2_yr: "CO2 emission per Year", elec_yr: "Electricity saving per Year", investment: "Investment", roi: "ROI",
+                co2_red_title: "CO2 Reduction", cost_red_title: "COST Reduction", chart_save: "Save", footer_dept: "Maintenance Equipment", before_chart: "BEFORE", after_chart: "AFTER",
+                popup_summary: "Summary", popup_pct: "Saved %:", popup_co2: "Saved CO2:", popup_inv: "Investment:", popup_roi: "ROI (Y):",
+                dash_act: "Activity Name", dash_month: "MM/YYYY", dash_plan: "Plan CO2", dash_actual: "Actual CO2", dash_diff: "Progress", dash_invest: "Investment", dash_roi: "ROI", dash_timeline: "Timeline",
+                toggle_lbl_on: "Show Chart Labels", toggle_lbl_off: "Hide Chart Labels", auth_title: "Security Check", auth_desc: "Please enter ID and Password to delete", auth_confirm: "Confirm", auth_cancel: "Cancel"
+            },
+            jp: { 
+                opt_blank: "-- 空白 --", header_title: "CO2削減と省エネテンプレート", select_template: "テンプレート:", btn_dashboard: "ダッシュボード", btn_sheet: "シート", btn_update: "保存", btn_add_new: "追加", prompt_new_name: "活動名:",
+                last_updated: "最終更新:", type_red: "削減タイプ:", act_name: "活動名:", imp_mac: "機械:", imp_qty: "改善数:", area: "エリア:", incharge: "担当者:", section: "部門:", det_bef: "詳細 (前):", action: "対策:", det_aft: "詳細 (後):", date_start: "開始日:", date_finish: "完了日:", 
+                before: "改善前 (Before)", after: "改善後 (After)", click_upload: "アップロード", remove_img: "削除", lock_img: "ロック", lock_img_done: "ロック済", btn_del_new: "削除", zoom_img: "拡大",
+                cal_method: "計算方法:", detail: "詳細", value: "値", unit: "単位", ref: "参照", calculate: "計算式", 
+                cost_rate_label: "電力料金:", co2_factor_label: "CO2排出係数:", blue_box_hint: "* 南京錠をクリックしてロックします",
+                before_section: "改善前", after_section: "改善後", saving_section: "削減効果", viewers: "オンライン",
+                pow_lamp: "電力", pow_lamp_hr: "1時間あたりの電力", eng_lamp_hr: "1時間あたりのエネルギー使用量", num_lamp: "機器の数", op_time: "年間稼働時間", eng_yr: "年間エネルギー使用量", cost_yr: "年間コスト", co2_yr: "年間CO2排出量", elec_yr: "年間削減電力量", investment: "投資額", roi: "ROI",
+                co2_red_title: "CO2削減量", cost_red_title: "コスト削減量", chart_save: "削減", footer_dept: "保守設備部門", before_chart: "改善前", after_chart: "改善後",
+                popup_summary: "概要", popup_pct: "削減率 %:", popup_co2: "CO2削減量:", popup_inv: "投資額:", popup_roi: "回収年:",
+                dash_act: "活動名", dash_month: "月/年", dash_plan: "計画 CO2", dash_actual: "実績 CO2", dash_diff: "進捗", dash_invest: "投資額", dash_roi: "ROI", dash_timeline: "スケジュール",
+                toggle_lbl_on: "ラベル表示", toggle_lbl_off: "ラベル非表示", auth_title: "セキュリティ", auth_desc: "削除するにはIDとパスワードを入力してください", auth_confirm: "確認", auth_cancel: "キャンセル"
+            }
+        };
+
+        window.autoResizeText = () => {
+            document.querySelectorAll('.auto-resize').forEach(el => {
+                el.style.fontSize = '100%';
+                let fontSize = parseFloat(window.getComputedStyle(el).fontSize);
+                while(el.scrollWidth > el.clientWidth && fontSize > 10) { fontSize -= 0.5; el.style.fontSize = fontSize + 'px'; }
+            });
+        };
+
+        window.executePrint = () => window.print();
+
+        let isDragging = false; let dragOffsetX = 0, dragOffsetY = 0;
+        const summaryBox = document.getElementById('floating_summary');
+        const summaryHeader = document.getElementById('summary_header');
+
+        summaryHeader.addEventListener('mousedown', (e) => {
+            isDragging = true; dragOffsetX = e.clientX - summaryBox.getBoundingClientRect().left; dragOffsetY = e.clientY - summaryBox.getBoundingClientRect().top;
+            summaryBox.style.cursor = 'grabbing'; document.body.style.userSelect = 'none';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            let newX = e.clientX - dragOffsetX; let newY = e.clientY - dragOffsetY;
+            if(newX < 0) newX = 0; if(newY < 0) newY = 0;
+            if(newX + summaryBox.offsetWidth > window.innerWidth) newX = window.innerWidth - summaryBox.offsetWidth;
+            if(newY + summaryBox.offsetHeight > window.innerHeight) newY = window.innerHeight - summaryBox.offsetHeight;
+            summaryBox.style.right = 'auto'; summaryBox.style.left = `${newX}px`; summaryBox.style.top = `${newY}px`;
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (isDragging) { isDragging = false; summaryBox.style.cursor = 'move'; document.body.style.userSelect = ''; }
+        });
+
+        window.toggleSummary = (e) => {
+            if (e) e.stopPropagation(); 
+            const content = document.getElementById('summary_content'); const icon = document.getElementById('summary_toggle_icon');
+            if (content.classList.contains('hidden')) { content.classList.remove('hidden'); icon.style.transform = 'rotate(0deg)'; } 
+            else { content.classList.add('hidden'); icon.style.transform = 'rotate(180deg)'; }
+        };
+
+        setInterval(() => {
+            const el = document.getElementById('current_datetime');
+            if(el) el.innerText = new Date().toLocaleString(window.currentLang === 'en' ? 'en-GB' : (window.currentLang === 'jp' ? 'ja-JP' : 'th-TH'), { dateStyle: 'short', timeStyle: 'medium' });
+        }, 1000);
+
+        let db, auth, user, appId;
+        let co2ChartInstance = null; let costChartInstance = null;
+        let showChartLabels = false;
+        window.currentLang = 'th'; let unsubscribeSnapshot = null;
+        const GLOBAL_REPORT_ID = 'latest_shared_report_v4';
+
+        let appState = { templateData: {}, customOptions: [], dashboardData: {} };
+        let currentTemplate = 'blank';
+        let pendingAction = null;
+
+        window.openImageModal = (srcId) => {
+            const img = document.getElementById(srcId);
+            if(img && img.src && img.style.display !== 'none') {
+                document.getElementById('modal_image_view').src = img.src; document.getElementById('image_modal').classList.remove('hidden');
+            }
+        };
+        window.closeImageModal = () => document.getElementById('image_modal').classList.add('hidden');
+
+        window.toggleChartLabels = () => {
+            showChartLabels = !showChartLabels;
+            document.getElementById('toggle_chart_text').innerText = showChartLabels ? window.dict[window.currentLang].toggle_lbl_off : window.dict[window.currentLang].toggle_lbl_on;
+            window.calculate(); 
+        };
+
+        window.requestAuth = (cb) => {
+            pendingAction = cb; document.getElementById('auth_id').value = ''; document.getElementById('auth_pass').value = '';
+            document.getElementById('auth_error').classList.add('hidden'); document.getElementById('auth_modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('auth_id').focus(), 100);
+        };
+        window.confirmAuth = () => {
+            if (document.getElementById('auth_id').value === 'MERYOBI' && document.getElementById('auth_pass').value === '444') {
+                document.getElementById('auth_modal').classList.add('hidden');
+                if (pendingAction) { setTimeout(() => { pendingAction(); pendingAction = null; }, 50); }
+            } else { document.getElementById('auth_error').classList.remove('hidden'); }
+        };
+        window.closeAuthModal = () => { document.getElementById('auth_modal').classList.add('hidden'); pendingAction = null; };
+
+        // โหลดข้อมูลเริ่มต้นจาก Google Sheets ทันทีที่เปิดเว็บ
+        window.fetchInitialDataFromGAS = async () => {
+            try {
+                if(!GAS_URL) { window.setLoading(false); return; }
+                const response = await fetch(GAS_URL + "?action=load");
+                const result = await response.json();
+                
+                if (result && result.templateData) {
+                    appState = result;
+                    window.updateSelectOptions();
+                    
+                    if (appState.customOptions.length > 0) {
+                        const latestOpt = appState.customOptions[appState.customOptions.length - 1];
+                        document.getElementById('example-select').value = latestOpt.id;
+                        currentTemplate = latestOpt.id;
+                    } else {
+                        document.getElementById('example-select').value = 'blank';
+                        currentTemplate = 'blank';
+                    }
+                    
+                    if(appState.templateData[currentTemplate]) {
+                        window.populateData(appState.templateData[currentTemplate]);
+                    }
+                    
+                    if (currentTemplate.startsWith('custom_')) document.getElementById('btn_delete_template').classList.remove('hidden');
+                    else document.getElementById('btn_delete_template').classList.add('hidden');
+
+                    window.calculate();
+                }
+            } catch (err) {
+                console.warn("Failed to load initial data from Sheets:", err);
+            } finally {
+                window.setLoading(false);
+            }
+        };
+
+        window.setLoading = (isL, text = "กำลังอัปโหลดและประมวลผล...") => {
+            const overlay = document.getElementById('loading_overlay');
+            const txt = document.getElementById('loading_text');
+            const progressCont = document.getElementById('progress_container');
+            const progressTxt = document.getElementById('progress_text');
+
+            txt.textContent = text;
+            
+            if(isL) {
+                overlay.classList.remove('hidden');
+                // แสดงหลอดโหลดเมื่อกำลังเซฟ ไม่แสดงตอนโหลดครั้งแรก
+                if (text.includes('อัปโหลด') || text.includes('บันทึก')) {
+                    progressCont.classList.remove('hidden');
+                    progressTxt.classList.remove('hidden');
+                } else {
+                    progressCont.classList.add('hidden');
+                    progressTxt.classList.add('hidden');
+                }
+            } else {
+                overlay.classList.add('hidden');
+                progressCont.classList.add('hidden');
+                progressTxt.classList.add('hidden');
+            }
+        };
+
+        window.buildInitialData = (key) => {
+            const map = { info_act: 'act', info_mac: 'mac', info_imp_qty: 'imp_qty', info_area: 'area', info_inc: 'inc', info_sec: 'sec', info_det_b: 'det_b', info_action: 'action', info_det_a: 'det_a', b_pow_w: 'b_pow', a_pow_w: 'a_pow', b_num: 'b_num', a_num: 'a_num', b_hrs: 'b_hrs', a_hrs: 'a_hrs', s_invest: 'invest' };
+            let result = { locks: {}, img_b: '', img_a: '', cost_rate: "4.1", co2_factor: "0.4999", info_type: "Electric", info_d_start: "", info_d_end: "" };
+            Object.keys(map).forEach(id => { result[id] = ""; result.locks[id] = false; });
+            document.querySelectorAll('.input-trigger').forEach(el => { if (el.id && result.locks[el.id] === undefined) result.locks[el.id] = false; });
+            result.locks['img_before'] = false; result.locks['img_after'] = false; result.template = key; 
+            return result;
+        };
+
+        window.updateSelectOptions = () => {
+            const select = document.getElementById('example-select');
+            Array.from(select.options).forEach(opt => { if (opt.value.startsWith('custom_')) opt.remove(); });
+            appState.customOptions.forEach(custom => {
+                const opt = document.createElement('option'); opt.value = custom.id; opt.textContent = custom.name; select.appendChild(opt);
+            });
+            lucide.createIcons(); window.autoResizeText();
+        };
+
+        window.initiateAddNewTemplate = () => {
+            let maxIdx = 0;
+            appState.customOptions.forEach(opt => {
+                const match = opt.name.match(/มาตรการที่ (\d+)/);
+                if (match) { const idx = parseInt(match[1], 10); if (idx > maxIdx) maxIdx = idx; }
+            });
+            const name = prompt(window.dict[window.currentLang].prompt_new_name || "ตั้งชื่อกิจกรรมมาตรการใหม่:");
+            if(!name || name.trim() === '') return;
+            
+            const newId = 'custom_' + Date.now();
+            appState.customOptions.push({ id: newId, name: `มาตรการที่ ${maxIdx + 1}: (${name.trim()})` });
+            appState.templateData[newId] = window.buildInitialData(newId);
+            appState.templateData[newId].info_act = name.trim();
+            
+            window.updateSelectOptions(); document.getElementById('example-select').value = newId;
+            window.handleSelectChange(newId);
+            
+            // อัปเดต Dashboard ทันทีที่กดเพิ่ม
+            window.updateDash(newId, 'month', '');
+            
+            // สั่งซิงค์ลง Sheet ทันที
+            window.saveDataManual(false, '', false);
+        };
+
+        const getTemplateNameFromId = (id) => { const opt = appState.customOptions.find(o => o.id === id); return opt ? opt.name : 'Untitled'; };
+
+        window.initiateDeleteTemplate = () => {
+            if (!currentTemplate.startsWith('custom_')) return;
+            window.requestAuth(() => {
+                if(confirm("ยืนยันการลบมาตรการตัวอย่างนี้ทิ้งอย่างถาวรหรือไม่? (ข้อมูลจะถูกลบจากระบบและ Dashboard ทันที)")) {
+                    const templateNameToDelete = appState.customOptions.find(o => o.id === currentTemplate)?.name || '';
+                    appState.customOptions = appState.customOptions.filter(c => c.id !== currentTemplate);
+                    delete appState.templateData[currentTemplate];
+                    if(appState.dashboardData) delete appState.dashboardData[currentTemplate];
+                    
+                    window.updateSelectOptions(); document.getElementById('example-select').value = 'blank';
+                    window.handleSelectChange('blank');
+                    
+                    if (!document.getElementById('dashboard_modal').classList.contains('hidden')) {
+                        window.renderDashboardUI();
+                    }
+
+                    // ลบออกจาก Sheet และ Firebase ทันทีแบบทุกคนเห็นเหมือนกัน
+                    window.saveDataManual(true, templateNameToDelete, false);
+                }
+            });
+        };
+
+        window.handleSelectChange = (newKey) => {
+            if(appState.templateData[currentTemplate]) appState.templateData[currentTemplate] = window.collectData();
+            currentTemplate = newKey;
+            
+            if (newKey.startsWith('custom_')) document.getElementById('btn_delete_template').classList.remove('hidden');
+            else document.getElementById('btn_delete_template').classList.add('hidden');
+            
+            document.querySelectorAll('.input-trigger').forEach(el => { if(el.id) window.toggleLock(el.id, false, true); });
+            window.toggleImageLock('before', false, true); window.toggleImageLock('after', false, true);
+            
+            if (!appState.templateData[newKey]) appState.templateData[newKey] = window.buildInitialData(newKey);
+            
+            appState.templateData[newKey].template = newKey; 
+            window.populateData(appState.templateData[newKey]);
+            window.calculate(); window.triggerFirebaseFastSync();
+        };
+
+        window.initiateToggleLock = (id) => { const input = document.getElementById(id); if (input) window.requestAuth(() => window.toggleLock(id, !input.disabled)); };
+        window.initiateToggleImageLock = (side) => { const box = document.getElementById('box_img_' + side); if (box) window.requestAuth(() => window.toggleImageLock(side, !box.classList.contains('locked-image'))); };
+
+        window.toggleLock = (id, forceState, skipSave = false) => {
+            const input = document.getElementById(id); const container = document.getElementById('lock_container_' + id);
+            if (!input || !container) return;
+            input.disabled = forceState; input.readOnly = forceState;
+            if (forceState) {
+                input.classList.add('locked-field'); input.classList.remove('editable-field');
+                container.innerHTML = '<i data-lucide="lock" class="w-3.5 h-3.5 text-red-500"></i>';
+            } else {
+                input.classList.remove('locked-field'); input.classList.add('editable-field');
+                container.innerHTML = '<i data-lucide="unlock" class="w-3.5 h-3.5 text-slate-400"></i>';
+            }
+            lucide.createIcons(); if (!skipSave) window.triggerFirebaseFastSync();
+        };
+
+        window.toggleImageLock = (side, forceState, skipSave = false) => {
+            const box = document.getElementById('box_img_' + side); const container = document.getElementById('lock_container_img_' + side);
+            const rmBtn = document.getElementById('btn_rm_' + side); const rmDiv = document.getElementById('div_rm_' + side);
+            const zoomBtn = document.getElementById('btn_zoom_' + side);
+            if (!box || !container) return;
+            if (forceState) {
+                box.classList.add('locked-image'); if(rmBtn) rmBtn.classList.add('hidden'); if(rmDiv) rmDiv.classList.add('hidden'); if(zoomBtn) zoomBtn.classList.add('hidden');
+                container.innerHTML = `<i data-lucide="lock" class="w-3.5 h-3.5 mr-1 text-red-500"></i> <span class="text-red-500 font-bold">${window.dict[window.currentLang].lock_img_done}</span>`;
+            } else {
+                box.classList.remove('locked-image');
+                if (document.getElementById('preview_'+side).style.display !== 'none') { 
+                    if(rmBtn) rmBtn.classList.remove('hidden'); 
+                    if(rmDiv) rmDiv.classList.remove('hidden'); 
+                    if(zoomBtn) zoomBtn.classList.remove('hidden'); 
+                }
+                container.innerHTML = `<i data-lucide="unlock" class="w-3.5 h-3.5 mr-1 text-slate-400"></i> <span>${window.dict[window.currentLang].lock_img}</span>`;
+            }
+            lucide.createIcons(); if (!skipSave) window.triggerFirebaseFastSync();
+        };
+
+        window.collectData = () => {
+            const inputs = document.querySelectorAll('.input-trigger'); let data = { locks: {} };
+            inputs.forEach(el => { if(el.id) { data[el.id] = el.value; data.locks[el.id] = el.disabled === true; } });
+            
+            // ใช้ URL ปัจจุบันที่โหลดมาจาก Google Drive หรือ Base64 หากพึ่งอัปโหลดแต่ยังไม่ได้เซฟ
+            const getImgSrc = (id) => { const el = document.getElementById(id); return (el && el.src && el.src.trim() !== '') ? el.src : ''; };
+            data['img_b'] = document.getElementById('preview_before').style.display !== 'none' ? getImgSrc('preview_before') : '';
+            data['img_a'] = document.getElementById('preview_after').style.display !== 'none' ? getImgSrc('preview_after') : '';
+            
+            data.locks['img_before'] = document.getElementById('box_img_before').classList.contains('locked-image');
+            data.locks['img_after'] = document.getElementById('box_img_after').classList.contains('locked-image');
+            data['template'] = document.getElementById('example-select').value; return data;
+        };
+
+        window.populateData = (data) => {
+            if(!data) return;
+            Object.keys(data).forEach(key => {
+                if (!['img_b','img_a','template','locks','updatedAt'].includes(key)) {
+                    const el = document.getElementById(key); if(el && document.activeElement !== el) el.value = data[key];
+                }
+            });
+            if(data['template']) document.getElementById('example-select').value = data['template'];
+
+            const setImg = (id, src) => {
+                const img = document.getElementById(id); if (!img) return; const side = id.replace('preview_', '');
+                if(src && src.trim() !== '') { 
+                    img.setAttribute('src', src); img.style.display = 'block'; 
+                    document.getElementById('placeholder_'+side).style.display = 'none';
+                    document.getElementById('btn_zoom_'+side)?.classList.remove('hidden');
+                    document.getElementById('div_zoom_'+side)?.classList.remove('hidden');
+                    if (!data.locks || data.locks['img_'+side] !== true) { 
+                        document.getElementById('btn_rm_'+side)?.classList.remove('hidden'); 
+                        document.getElementById('div_rm_'+side)?.classList.remove('hidden'); 
+                    }
+                } else { 
+                    img.removeAttribute('src'); img.style.display = 'none'; 
+                    document.getElementById('placeholder_'+side).style.display = 'flex'; 
+                    document.getElementById('btn_rm_'+side)?.classList.add('hidden'); 
+                    document.getElementById('div_rm_'+side)?.classList.add('hidden');
+                    document.getElementById('btn_zoom_'+side)?.classList.add('hidden');
+                    document.getElementById('div_zoom_'+side)?.classList.add('hidden');
+                }
+            };
+            setImg('preview_before', data['img_b']); setImg('preview_after', data['img_a']);
+
+            if (data.locks) {
+                document.querySelectorAll('.input-trigger').forEach(el => { if (el.id) window.toggleLock(el.id, data.locks[el.id] === true, true); });
+                window.toggleImageLock('before', data.locks['img_before'] === true, true); window.toggleImageLock('after', data.locks['img_after'] === true, true);
+            } else {
+                document.querySelectorAll('.input-trigger').forEach(el => { if(el.id) window.toggleLock(el.id, false, true); });
+                window.toggleImageLock('before', false, true); window.toggleImageLock('after', false, true);
+            }
+        };
+
+        // Realtime sync (Fast sync) via Firebase for Text data
+        let autoSaveTimeout = null;
+        window.triggerFirebaseFastSync = () => {
+            window.calculate(); 
+            if (currentTemplate.startsWith('custom_')) {
+                const actName = document.getElementById('info_act').value;
+                const optIdx = appState.customOptions.findIndex(o => o.id === currentTemplate);
+                if (optIdx > -1) {
+                    const match = appState.customOptions[optIdx].name.match(/มาตรการที่ \d+/);
+                    if (match) {
+                        const newName = `${match[0]}${actName.trim() === '' ? '' : `: (${actName.trim()})`}`;
+                        if (appState.customOptions[optIdx].name !== newName) { 
+                            appState.customOptions[optIdx].name = newName; 
+                            window.updateSelectOptions(); 
+                            document.getElementById('example-select').value = currentTemplate; 
+                        }
+                    }
+                }
+            }
+            
+            const statusEl = document.getElementById('sync_status');
+            if(statusEl) { statusEl.innerHTML = '<i data-lucide="loader" class="w-4 h-4 inline animate-spin text-blue-500"></i><span class="text-blue-500 ml-1">กำลังซิงค์ (Realtime)...</span>'; statusEl.classList.remove('opacity-0'); lucide.createIcons(); }
+            
+            clearTimeout(autoSaveTimeout);
+            autoSaveTimeout = setTimeout(async () => {
+                appState.templateData[currentTemplate] = window.collectData();
+                appState.templateData[currentTemplate].updatedAt = new Date().toISOString();
+
+                // 1. ซิงค์ไปยัง Real-time Database (Firestore) อย่างรวดเร็ว เพื่อให้ทุกคนเห็นตรงกันทันที
+                if (user && db) {
+                    try {
+                        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'reports', GLOBAL_REPORT_ID);
+                        
+                        // ป้องกันการส่ง Base64 ยาวๆ ขึ้น Firebase รัวๆ (ทำให้กระตุก)
+                        let stateToSave = JSON.parse(JSON.stringify(appState));
+                        Object.keys(stateToSave.templateData).forEach(k => {
+                            if(stateToSave.templateData[k].img_b && stateToSave.templateData[k].img_b.startsWith('data:image')) { stateToSave.templateData[k].img_b = ''; }
+                            if(stateToSave.templateData[k].img_a && stateToSave.templateData[k].img_a.startsWith('data:image')) { stateToSave.templateData[k].img_a = ''; }
+                        });
+
+                        await setDoc(docRef, {
+                            templateData: stateToSave.templateData,
+                            customOptions: stateToSave.customOptions,
+                            dashboardData: stateToSave.dashboardData,
+                            updatedAt: stateToSave.templateData[currentTemplate].updatedAt,
+                            author: user.uid
+                        });
+                        
+                        if(statusEl) {
+                            statusEl.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4 inline text-green-500"></i><span class="text-slate-500 ml-1">ซิงค์เรียบร้อย</span>'; 
+                            lucide.createIcons(); 
+                            setTimeout(() => { statusEl.classList.add('opacity-0'); }, 2000);
+                        }
+                    } catch (e) {
+                        console.error("Firestore Sync Error:", e);
+                    }
+                }
+            }, 800); 
+        };
+
+        // Deep Save To Google Sheets
+        window.saveDataManual = async (isDeleteEvent = false, sheetNameToDelete = '', isSilent = false) => {
+            const timestamp = new Date().toISOString();
+            if(!isDeleteEvent) { 
+                appState.templateData[currentTemplate] = window.collectData(); 
+                appState.templateData[currentTemplate].updatedAt = timestamp;
+            }
+            
+            if(!isSilent) window.setLoading(true, "กำลังอัปโหลดและบันทึกลง Google Sheet...", true);
+            let progress = 0; const bar = document.getElementById('progress_bar'); const pText = document.getElementById('progress_text');
+            const progressInterval = setInterval(() => { if (progress < 90) { progress += Math.floor(Math.random() * 5) + 2; if(bar) bar.style.width = progress + '%'; if(pText) pText.textContent = progress + '%'; } }, 200);
+
+            try {
+                let current_imgB_Url = appState.templateData[currentTemplate]?.img_b || '';
+                let current_imgA_Url = appState.templateData[currentTemplate]?.img_a || '';
+
+                // ส่งไปยัง Google Apps Script (Sheet) แบบตัวเต็ม (มีรูปภาพ)
+                if (GAS_URL) {
+                    const gasParams = new URLSearchParams();
+                    
+                    // ป้องกันการส่ง FullState เป็น Base64 ไปยังชีตให้หนักระบบ
+                    let stateForSheet = JSON.parse(JSON.stringify(appState));
+                    Object.keys(stateForSheet.templateData).forEach(k => {
+                        if(stateForSheet.templateData[k].img_b && stateForSheet.templateData[k].img_b.startsWith('data:image')) { stateForSheet.templateData[k].img_b = ''; }
+                        if(stateForSheet.templateData[k].img_a && stateForSheet.templateData[k].img_a.startsWith('data:image')) { stateForSheet.templateData[k].img_a = ''; }
+                    });
+
+                    if(isDeleteEvent) {
+                        gasParams.append('action', 'delete'); 
+                        gasParams.append('sheetName', sheetNameToDelete);
+                        gasParams.append('fullState', JSON.stringify(stateForSheet)); // ฝาก State ล่าสุดด้วย
+                    } else {
+                        gasParams.append('action', 'save'); 
+                        gasParams.append('sheetName', getTemplateNameFromId(currentTemplate));
+                        gasParams.append('templateId', currentTemplate); // สำคัญ: ส่ง ID ของมาตรการไปด้วย
+                        
+                        const pureData = {...appState.templateData[currentTemplate]};
+                        const imgB = pureData.img_b; const imgA = pureData.img_a;
+                        
+                        // เอาภาพออกก่อนส่ง Data ธรรมดา ป้องกันซ้ำซ้อน
+                        delete pureData.img_b; delete pureData.img_a;
+                        gasParams.append('data', JSON.stringify(pureData));
+                        
+                        // จัดการรูปภาพเป็น Base64
+                        if(imgB && imgB.startsWith('data:image')) { 
+                            gasParams.append('imgB_base64', imgB.split(',')[1]); 
+                            gasParams.append('imgB_mime', imgB.match(/data:(.*?);/)[1]); 
+                            gasParams.append('imgB_name', 'Before_' + Date.now() + '.jpg'); 
+                        } else if (!imgB || imgB === '') { gasParams.append('imgB_empty', 'true'); }
+                        else { gasParams.append('existing_imgB', imgB); }
+                        
+                        if(imgA && imgA.startsWith('data:image')) { 
+                            gasParams.append('imgA_base64', imgA.split(',')[1]); 
+                            gasParams.append('imgA_mime', imgA.match(/data:(.*?);/)[1]); 
+                            gasParams.append('imgA_name', 'After_' + Date.now() + '.jpg'); 
+                        } else if (!imgA || imgA === '') { gasParams.append('imgA_empty', 'true'); }
+                        else { gasParams.append('existing_imgA', imgA); }
+                        
+                        // ส่ง fullState ไปบันทึกเป็น Base ของระบบ
+                        gasParams.append('fullState', JSON.stringify(stateForSheet));
+                    }
+
+                    const response = await fetch(GAS_URL, { method: 'POST', body: gasParams });
+                    const result = await response.json();
+
+                    // รับ URL ของไดรฟ์กลับมา เพื่อนำมาเก็บแทน Base64 ที่หนักเครื่อง
+                    if (!isDeleteEvent && result && result.status === 'success') {
+                        if (result.img_b !== '-' && result.img_b !== undefined) {
+                            appState.templateData[currentTemplate].img_b = result.img_b;
+                            current_imgB_Url = result.img_b;
+                        }
+                        if (result.img_a !== '-' && result.img_a !== undefined) {
+                            appState.templateData[currentTemplate].img_a = result.img_a;
+                            current_imgA_Url = result.img_a;
+                        }
+                        
+                        // รีโหลด UI ทันทีเพื่อแสดงเป็นภาพที่ดึงจากลิงก์ Drive ตรงๆ
+                        window.populateData(appState.templateData[currentTemplate]);
+                    }
+                }
+
+                // อัปเดต Firestore ด้วยข้อมูล State ตัวสุดท้าย เพื่อให้ทุกคนได้ URL ภาพของจริงไปแสดง
+                if (user && db) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'reports', GLOBAL_REPORT_ID);
+                    
+                    let stateToSave = JSON.parse(JSON.stringify(appState));
+                    if (!isDeleteEvent) {
+                        stateToSave.templateData[currentTemplate].img_b = current_imgB_Url;
+                        stateToSave.templateData[currentTemplate].img_a = current_imgA_Url;
+                    }
+
+                    await setDoc(docRef, {
+                        templateData: stateToSave.templateData,
+                        customOptions: stateToSave.customOptions,
+                        dashboardData: stateToSave.dashboardData,
+                        updatedAt: timestamp,
+                        author: user.uid
+                    });
+                }
+                
+                const statusEl = document.getElementById('sync_status');
+                if(statusEl) { statusEl.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4 inline text-green-500"></i><span class="text-green-600 ml-1 font-bold">บันทึกลง Sheet สำเร็จ</span>'; lucide.createIcons(); setTimeout(() => { statusEl.classList.add('opacity-0'); }, 3000); }
+
+                clearInterval(progressInterval); if(bar) bar.style.width = '100%'; if(pText) pText.textContent = '100%';
+                setTimeout(() => { 
+                    if(!isSilent) {
+                        window.setLoading(false); 
+                        alert("อัปเดตข้อมูลและซิงค์ลง Google Sheet เรียบร้อยแล้ว"); 
+                    }
+                }, 300);
+
+            } catch(e) { 
+                clearInterval(progressInterval); window.setLoading(false); 
+                const statusEl = document.getElementById('sync_status');
+                if(statusEl) { statusEl.innerHTML = '<span class="text-red-500 font-bold">Sync Failed</span>'; statusEl.classList.remove('opacity-0');}
+                if(!isSilent) alert("Error: ไม่สามารถเชื่อมต่อกับ Google Sheet ได้"); 
+            }
+        };
+
+        window.openDashboardModal = () => { document.getElementById('dashboard_modal').classList.remove('hidden'); window.renderDashboardUI(); };
+        window.closeDashboardModal = () => { document.getElementById('dashboard_modal').classList.add('hidden'); };
+
+        window.renderDashboardUI = () => {
+            const tbody = document.getElementById('dashboard_tbody');
+            const isPopulated = tbody.children.length > 0;
+            const allIds = [...appState.customOptions.map(c=>c.id)]; if(allIds.length === 0) allIds.push('blank'); 
+            if (!appState.dashboardData) appState.dashboardData = {};
+            
+            // ล้างข้อมูลทุกครั้งก่อนโหลดเพื่อรับรองว่ารายการที่ลบจะหายไป
+            tbody.innerHTML = '';
+
+            allIds.forEach(id => {
+                let data = appState.templateData[id];
+                if (!data) data = window.buildInitialData(id);
+                if (!data) return;
+
+                const res = window.calcMathOnly(data);
+                const actName = res.act.trim() === '' ? '(ไม่มีชื่อกิจกรรม)' : res.act;
+                const dash = appState.dashboardData[id] || { month: '', actual: '' };
+                
+                let pctText = '0%'; let diffClass = 'text-slate-500'; let progressWidth = 0;
+                if (res.s_co2 > 0 && dash.actual !== '') {
+                    const actVal = parseFloat(dash.actual); const pct = (actVal / res.s_co2) * 100;
+                    progressWidth = pct > 100 ? 100 : (pct < 0 ? 0 : pct);
+                    pctText = `${window.formatNumber(pct)}%`; diffClass = pct >= 100 ? 'text-emerald-600' : 'text-blue-600';
+                }
+
+                let timelineHtml = '<span class="text-xs text-slate-400 font-medium px-2 py-1 bg-slate-100 rounded border border-slate-200">ไม่ได้ระบุวันที่</span>';
+                if(data.info_d_start && data.info_d_end) {
+                     const d1 = new Date(data.info_d_start); const d2 = new Date(data.info_d_end);
+                     if (d2 >= d1) {
+                         const diffDays = Math.ceil(Math.abs(d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+                         const fmt1 = d1.toLocaleDateString('th-TH', {day:'numeric', month:'short'});
+                         const fmt2 = d2.toLocaleDateString('th-TH', {day:'numeric', month:'short'});
+                         timelineHtml = `<div class="w-full bg-blue-50 rounded border border-blue-200 shadow-sm relative overflow-hidden py-1.5 px-2">
+                             <div class="absolute inset-0 bg-blue-200 opacity-30 w-full"></div>
+                             <span class="relative z-10 font-bold text-blue-800 text-xs whitespace-nowrap">${fmt1} - ${fmt2} <span class="text-[10px] text-blue-600">(${diffDays} วัน)</span></span>
+                         </div>`;
+                     }
+                }
+
+                const progressBarHtml = `
+                    <div class="w-full bg-slate-200 rounded-full h-3 mb-1.5 overflow-hidden shadow-inner border border-slate-300">
+                        <div class="${progressWidth >= 100 ? 'bg-emerald-500' : 'bg-blue-500'} h-3 rounded-full transition-all duration-500" style="width: ${progressWidth}%"></div>
+                    </div>
+                    <div class="text-xs font-black ${diffClass}">${pctText}</div>
+                `;
+
+                let tr = `<tr id="dash_row_${id}" class="hover:bg-slate-50 transition border-b border-slate-200">
+                    <td id="dash_name_${id}" class="p-4 border-r border-slate-200 font-bold text-slate-800">${actName}</td>
+                    <td id="dash_timeline_${id}" class="p-4 border-r border-slate-200 text-center align-middle">${timelineHtml}</td>
+                    <td id="dash_plan_${id}" class="p-4 border-r border-slate-200 text-center font-bold text-blue-700 text-base">${window.formatNumber(res.s_co2)}</td>
+                    <td class="p-4 border-r border-slate-200 text-center"><input type="month" id="dash_month_${id}" value="${dash.month}" onchange="window.updateDash('${id}', 'month', this.value)" class="w-full border border-purple-300 rounded-lg px-2 py-1.5 text-center bg-white focus:ring-2 outline-none transition mb-2"><input type="number" id="dash_actual_${id}" value="${dash.actual}" onchange="window.updateDash('${id}', 'actual', this.value)" placeholder="0.0" class="w-full border border-purple-300 rounded-lg px-2 py-1.5 text-center bg-purple-50 text-purple-800 font-bold focus:ring-2 outline-none transition"></td>
+                    <td id="dash_pct_${id}" class="p-4 border-r border-slate-200 text-center align-middle w-48">${progressBarHtml}</td>
+                    <td id="dash_invest_${id}" class="p-4 border-r border-slate-200 text-center font-bold text-slate-700">${window.formatNumber(res.invest)}</td>
+                    <td id="dash_roi_${id}" class="p-4 text-center font-bold text-slate-700">${window.formatNumber(res.s_roi)}</td>
+                </tr>`;
+                tbody.insertAdjacentHTML('beforeend', tr);
+            });
+            lucide.createIcons(); window.autoResizeText();
+        };
+
+        window.updateDash = (id, field, val) => {
+            if (!appState.dashboardData) appState.dashboardData = {};
+            if (!appState.dashboardData[id]) appState.dashboardData[id] = { month: '', actual: '' };
+            appState.dashboardData[id][field] = val;
+            window.renderDashboardUI(); window.triggerFirebaseFastSync(); 
+        };
+
+        window.calcMathOnly = (data) => {
+            const rate = parseFloat(data.cost_rate || 4.1); const co2f = parseFloat(data.co2_factor || 0.4999);
+            const b_w = parseFloat(data.b_pow_w || 0); const b_num = parseFloat(data.b_num || 0); const b_hrs = parseFloat(data.b_hrs || 0);
+            const a_w = parseFloat(data.a_pow_w || 0); const a_num = parseFloat(data.a_num || 0); const a_hrs = parseFloat(data.a_hrs || 0);
+            const invest = parseFloat(data.s_invest || 0);
+            const b_eng_yr = (b_w / 1000) * b_num * b_hrs; const a_eng_yr = (a_w / 1000) * a_num * a_hrs;
+            const b_cost = b_eng_yr * rate; const a_cost = a_eng_yr * rate;
+            const b_co2 = (b_eng_yr * co2f) / 1000; const a_co2 = (a_eng_yr * co2f) / 1000;
+            const s_cost = b_cost - a_cost; const s_co2 = b_co2 - a_co2;
+            let s_roi = 0; if (s_cost > 0) s_roi = invest / s_cost;
+            return { s_co2, invest, s_roi, act: data.info_act || '' };
+        };
+
+        window.previewImage = (event, targetId) => {
+            const file = event.target.files[0]; if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    // ย่อภาพก่อนเป็น Base64 เพื่อให้ระบบเซฟลื่นไหล
+                    const canvas = document.createElement('canvas'); const MAX_SIZE = 800; 
+                    let { width, height } = img;
+                    if (width > height) { if (width > MAX_SIZE) { height = Math.round(height * MAX_SIZE / width); width = MAX_SIZE; } } 
+                    else { if (height > MAX_SIZE) { width = Math.round(width * MAX_SIZE / height); height = MAX_SIZE; } }
+                    canvas.width = width; canvas.height = height; const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, width, height); ctx.drawImage(img, 0, 0, width, height);
+                    const output = document.getElementById(targetId);
+                    
+                    output.setAttribute('src', canvas.toDataURL('image/jpeg', 0.6)); 
+                    output.style.display = 'block'; 
+                    
+                    const side = targetId.replace('preview_', '');
+                    document.getElementById('placeholder_'+side).style.display = 'none';
+                    document.getElementById('btn_rm_'+side)?.classList.remove('hidden'); 
+                    document.getElementById('div_rm_'+side)?.classList.remove('hidden');
+                    document.getElementById('btn_zoom_'+side)?.classList.remove('hidden'); 
+                    document.getElementById('div_zoom_'+side)?.classList.remove('hidden');
+                    
+                    // บังคับเซฟลง Google Sheet ทันทีเพื่อให้ระบบนำรูปเข้า Drive และได้ลิงก์กลับมาแชร์ให้ทุกคน
+                    window.saveDataManual(false, '', false); 
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.removeImage = (previewId) => {
+            const output = document.getElementById(previewId); output.removeAttribute('src');
+            output.style.display = 'none'; 
+            
+            const side = previewId.replace('preview_', '');
+            document.getElementById('placeholder_'+side).style.display = 'flex';
+            document.getElementById('img_'+side).value = '';
+            document.getElementById('btn_rm_'+side)?.classList.add('hidden'); 
+            document.getElementById('div_rm_'+side)?.classList.add('hidden');
+            document.getElementById('btn_zoom_'+side)?.classList.add('hidden'); 
+            document.getElementById('div_zoom_'+side)?.classList.add('hidden');
+            
+            // สั่งลบรูปภาพออกแบบซิงค์ 100%
+            window.saveDataManual(false, '', false); 
+        };
+
+        window.formatNumber = (num) => parseFloat(num).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+        window.formatNumberNoDec = (num) => Math.round(num).toLocaleString('en-US');
+
+        window.calculate = () => {
+            const rate = parseFloat(document.getElementById('cost_rate').value) || 4.1; const co2f = parseFloat(document.getElementById('co2_factor').value) || 0.4999;
+            const b_w = parseFloat(document.getElementById('b_pow_w').value) || 0; const b_num = parseFloat(document.getElementById('b_num').value) || 0; const b_hrs = parseFloat(document.getElementById('b_hrs').value) || 0;
+            const a_w = parseFloat(document.getElementById('a_pow_w').value) || 0; const a_num = parseFloat(document.getElementById('a_num').value) || 0; const a_hrs = parseFloat(document.getElementById('a_hrs').value) || 0;
+            const invest = parseFloat(document.getElementById('s_invest').value) || 0;
+
+            const b_kw = b_w / 1000; const b_eng_yr = b_kw * b_num * b_hrs; const b_cost = b_eng_yr * rate; const b_co2 = (b_eng_yr * co2f) / 1000;
+            const a_kw = a_w / 1000; const a_eng_yr = a_kw * a_num * a_hrs; const a_cost = a_eng_yr * rate; const a_co2 = (a_eng_yr * co2f) / 1000;
+
+            const s_eng = b_eng_yr - a_eng_yr; const s_cost = b_cost - a_cost; const s_co2 = b_co2 - a_co2;
+            let s_roi = 0; if (s_cost > 0) s_roi = invest / s_cost;
+
+            document.getElementById('b_pow_kw').textContent = window.formatNumber(b_kw); document.getElementById('b_eng_hr').textContent = window.formatNumber(b_kw);
+            document.getElementById('b_eng_yr').textContent = window.formatNumber(b_eng_yr); document.getElementById('b_cost').textContent = window.formatNumberNoDec(b_cost);
+            document.getElementById('b_co2').textContent = window.formatNumber(b_co2);
+
+            document.getElementById('a_pow_kw').textContent = window.formatNumber(a_kw); document.getElementById('a_eng_hr').textContent = window.formatNumber(a_kw);
+            document.getElementById('a_eng_yr').textContent = window.formatNumber(a_eng_yr); document.getElementById('a_cost').textContent = window.formatNumberNoDec(a_cost);
+            document.getElementById('a_co2').textContent = window.formatNumber(a_co2);
+
+            document.getElementById('s_eng').textContent = window.formatNumber(s_eng); document.getElementById('s_cost').textContent = window.formatNumber(s_cost);
+            document.getElementById('s_co2').textContent = window.formatNumber(s_co2); document.getElementById('s_roi').textContent = invest === 0 ? "N/A" : window.formatNumber(s_roi);
+
+            const save_pct = b_co2 > 0 ? ((s_co2 / b_co2) * 100).toFixed(1) : 0;
+            const sumPct = document.getElementById('sum_pct'); if (sumPct) sumPct.textContent = `${window.formatNumber(save_pct)}%`;
+            const sumCo2 = document.getElementById('sum_co2'); if (sumCo2) sumCo2.textContent = window.formatNumber(s_co2); 
+            const sumInv = document.getElementById('sum_inv'); if (sumInv) sumInv.textContent = window.formatNumber(invest);
+            const sumRoi = document.getElementById('sum_roi'); if (sumRoi) sumRoi.textContent = invest === 0 ? "N/A" : window.formatNumber(s_roi);
+
+            updateCharts(b_co2, a_co2, b_cost, a_cost);
+        };
+
+        const updateCharts = (b_co2, a_co2, b_cost, a_cost) => {
+            Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+            
+            const commonOptions = { 
+                responsive: true, maintainAspectRatio: false, 
+                layout: { padding: { top: 30 } }, 
+                plugins: { 
+                    legend: { display: false },
+                    datalabels: {
+                        display: showChartLabels, color: '#1e293b', anchor: 'end', align: 'end', font: { weight: 'bold', size: 12 }, formatter: (value) => window.formatNumber(value)
+                    }
+                }, 
+                scales: { x: { display: showChartLabels }, y: { display: showChartLabels, beginAtZero: true } }, barPercentage: 0.6
+            };
+            
+            const lblBefore = window.dict[window.currentLang].before_chart; const lblAfter = window.dict[window.currentLang].after_chart;
+
+            if (co2ChartInstance) co2ChartInstance.destroy();
+            co2ChartInstance = new Chart(document.getElementById('co2Chart').getContext('2d'), { type: 'bar', data: { labels: [lblBefore, lblAfter], datasets: [{ data: [b_co2, a_co2], backgroundColor: ['#ef4444', '#10b981'] }] }, options: commonOptions });
+
+            if (costChartInstance) costChartInstance.destroy();
+            costChartInstance = new Chart(document.getElementById('costChart').getContext('2d'), { type: 'bar', data: { labels: [lblBefore, lblAfter], datasets: [{ data: [b_cost, a_cost], backgroundColor: ['#ef4444', '#10b981'] }] }, options: commonOptions });
+            
+            const s_co2 = b_co2 - a_co2; const s_cost = b_cost - a_cost;
+            document.getElementById('co2_save_val').textContent = window.formatNumber(Math.abs(s_co2));
+            document.getElementById('cost_save_val').textContent = window.formatNumberNoDec(Math.abs(s_cost));
+        };
+
+        window.changeLanguage = (lang) => {
+            window.currentLang = lang;
+            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('lang_' + lang).classList.add('active');
+            
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (window.dict[lang][key]) {
+                    if (el.tagName === 'INPUT' && el.type === 'text') el.placeholder = window.dict[lang][key];
+                    else if (el.tagName === 'TH' || el.tagName === 'TD' || el.tagName === 'DIV' || el.tagName === 'SPAN' || el.tagName === 'LABEL' || el.tagName === 'BUTTON') el.innerHTML = window.dict[lang][key];
+                    else el.textContent = window.dict[lang][key];
+                }
+            });
+            document.getElementById('toggle_chart_text').innerText = showChartLabels ? window.dict[lang].toggle_lbl_off : window.dict[lang].toggle_lbl_on;
+            window.calculate(); 
+        };
+
+        // ฟังก์ชันเชื่อมต่อ Firebase สำหรับ Realtime
+        const initFirebase = async () => {
+            try {
+                const customFirebaseConfig = {}; 
+                const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : (Object.keys(customFirebaseConfig).length > 0 ? customFirebaseConfig : null);
+                appId = typeof __app_id !== 'undefined' ? __app_id : 'ryobi-co2-app-v4';
+                
+                if (firebaseConfig) {
+                    const app = initializeApp(firebaseConfig); 
+                    auth = getAuth(app); 
+                    db = getFirestore(app);
+                    
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    
+                    onAuthStateChanged(auth, (u) => { 
+                        user = u; 
+                        if(user) {
+                            setupRealtimeSync(); 
+                        }
+                    });
+                }
+            } catch (e) { 
+                console.error("Firebase init failed:", e);
+            }
+        };
+
+        const setupRealtimeSync = () => {
+            if (!db || !user) return;
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'reports', GLOBAL_REPORT_ID);
+            
+            if (unsubscribeSnapshot) unsubscribeSnapshot();
+            unsubscribeSnapshot = onSnapshot(docRef, 
+                (docSnap) => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        const cloudTimestamp = new Date(data.updatedAt || 0).getTime();
+                        const localTimestamp = new Date(appState.templateData[currentTemplate]?.updatedAt || 0).getTime();
+
+                        // อัปเดตข้อมูลจาก Cloud ลงสู่ Local ถ้าระบบ Cloud มีข้อมูลใหม่กว่าหรือเท่ากัน
+                        if (cloudTimestamp >= localTimestamp) {
+                            appState.customOptions = data.customOptions || []; 
+                            appState.dashboardData = data.dashboardData || {};
+                            if (data.templateData) {
+                                Object.keys(data.templateData).forEach(k => appState.templateData[k] = data.templateData[k]);
+                            }
+                            
+                            // รีเฟรช Option ใน Dropdown
+                            window.updateSelectOptions(); 
+                            document.getElementById('example-select').value = currentTemplate;
+                            
+                            if (currentTemplate.startsWith('custom_')) document.getElementById('btn_delete_template').classList.remove('hidden');
+                            else document.getElementById('btn_delete_template').classList.add('hidden');
+                            
+                            // ป้องกันการขัดจังหวะขณะกำลังพิมพ์ช่องข้อความ
+                            const activeTag = document.activeElement ? document.activeElement.tagName : '';
+                            const isTyping = activeTag === 'INPUT' || activeTag === 'SELECT';
+                            
+                            if (appState.templateData[currentTemplate] && !isTyping) { 
+                                window.populateData(appState.templateData[currentTemplate]); 
+                                window.calculate(); 
+                            }
+
+                            // อัปเดต Dashboard ทันทีที่ข้อมูลมีการเปลี่ยนแปลงจากที่อื่น
+                            if (!document.getElementById('dashboard_modal').classList.contains('hidden')) {
+                                window.renderDashboardUI();
+                            }
+                        }
+                    }
+                }, 
+                (error) => { console.error("Firestore Error:", error); }
+            );
+        };
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            document.querySelectorAll('.input-trigger').forEach(el => el.addEventListener('input', window.triggerFirebaseFastSync));
+            window.changeLanguage('th');
+            
+            // ขั้นตอนการโหลดแบบ 100%: 
+            // 1. โหลดข้อมูลตรงจาก Google Sheet ก่อน เพื่อเป็น Base Truth
+            await window.fetchInitialDataFromGAS();
+            
+            // 2. เมื่อโหลดเสร็จ เปิดตัวเชื่อมต่อ Real-time Firestore ทันที
+            initFirebase(); 
+        });
+    </script>
+</body>
+</html>
